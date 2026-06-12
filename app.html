@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DataCheck — Price & Quantity Comparator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #f0f0f5;
+    --muted: #6b6b80;
+    --accent-price: #c8f04a;
+    --accent-qty: #a78bfa;
+    --font-head: 'Syne', system-ui, sans-serif;
+    --font-body: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .orb {
+    position: fixed; top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 700px; height: 500px;
+    pointer-events: none; z-index: 0; border-radius: 50%;
+    transition: background 0.5s ease;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 40px; height: 64px;
+    background: rgba(10,10,15,0.88);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-logo { font-family: var(--font-head); font-size: 20px; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }
+  .nav-logo .accent { transition: color 0.3s; }
+  .nav-pill { font-family: var(--font-mono); font-size: 11px; padding: 4px 14px; border-radius: 100px; letter-spacing: 0.05em; transition: all 0.3s; }
+  .mode-toggle-wrap { display: flex; align-items: center; gap: 12px; }
+  .mode-toggle { display: flex; background: var(--surface2); border: 1px solid var(--border2); border-radius: 100px; padding: 4px; gap: 4px; }
+  .mode-btn { font-family: var(--font-mono); font-size: 12px; padding: 7px 18px; border-radius: 100px; border: none; cursor: pointer; font-weight: 500; letter-spacing: 0.03em; transition: all 0.25s ease; background: transparent; color: var(--muted); }
+  .mode-btn.active-price { background: var(--accent-price); color: #0a0a0f; }
+  .mode-btn.active-qty   { background: var(--accent-qty);   color: #0a0a0f; }
+
+  /* HERO */
+  .hero { position: relative; z-index: 1; padding: 148px 40px 64px; max-width: 1000px; margin: 0 auto; text-align: center; }
+  .hero-eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 20px; display: inline-block; padding: 6px 18px; border-radius: 100px; transition: all 0.3s; }
+  .hero h1 { font-family: var(--font-head); font-size: clamp(38px,6vw,68px); font-weight: 800; line-height: 1.05; letter-spacing: -2px; margin-bottom: 18px; }
+  .hero h1 em { font-style: normal; transition: color 0.3s; }
+  .hero .sub { font-size: 16px; color: var(--muted); max-width: 500px; margin: 0 auto 40px; font-weight: 300; line-height: 1.7; min-height: 48px; }
+
+  /* LEGEND */
+  .legend { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 56px; min-height: 44px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border2); background: var(--surface); font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* TOOL SECTION */
+  .tool-section { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 0 40px 80px; }
+
+  /* UPLOAD */
+  .upload-zone { border: 2px dashed var(--border2); border-radius: 20px; padding: 52px 40px; text-align: center; cursor: pointer; transition: all 0.2s ease; background: var(--surface); position: relative; overflow: hidden; margin-bottom: 28px; }
+  .upload-zone:hover, .upload-zone.drag { transform: translateY(-2px); }
+  .upload-icon { width: 60px; height: 60px; border-radius: 14px; display: flex; align-items: center; justify-content: center; margin: 0 auto 18px; position: relative; z-index: 1; transition: all 0.3s; }
+  .upload-icon svg { width: 26px; height: 26px; }
+  .upload-zone h3 { font-family: var(--font-head); font-size: 19px; font-weight: 700; margin-bottom: 6px; position: relative; z-index: 1; }
+  .upload-zone p { font-size: 14px; color: var(--muted); position: relative; z-index: 1; }
+  .formats { margin-top: 14px; display: flex; gap: 8px; justify-content: center; position: relative; z-index: 1; }
+  .fmt-badge { font-family: var(--font-mono); font-size: 11px; padding: 3px 10px; border-radius: 6px; background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+  .file-name-display { font-family: var(--font-mono); font-size: 13px; margin-top: 12px; position: relative; z-index: 1; transition: color 0.3s; }
+
+  /* PROGRESS */
+  .progress-bar-wrap { display: none; height: 3px; background: var(--border); border-radius: 2px; margin-top: 16px; overflow: hidden; position: relative; z-index: 1; }
+  .progress-bar-wrap.show { display: block; }
+  .progress-bar { height: 100%; border-radius: 2px; width: 0%; transition: width 0.2s ease; }
+
+  /* COL HINT */
+  .col-hint { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 24px; padding: 10px 16px; border-radius: 8px; background: var(--surface2); border: 1px solid var(--border); }
+
+  /* ERROR */
+  .error-box { display: none; padding: 14px 18px; border-radius: 12px; background: rgba(255,107,107,0.08); border: 1px solid rgba(255,107,107,0.25); color: #ff9898; font-size: 13px; margin-bottom: 24px; }
+
+  /* SUMMARY */
+  .summary-grid { display: grid; gap: 14px; margin-bottom: 28px; }
+  .summary-grid.cols-3 { grid-template-columns: repeat(3,1fr); }
+  .summary-grid.cols-4 { grid-template-columns: repeat(4,1fr); }
+  .stat-card { padding: 22px 18px; border-radius: 16px; border: 1px solid var(--border2); background: var(--surface); position: relative; overflow: hidden; }
+  .stat-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  .stat-num { font-family: var(--font-head); font-size: 34px; font-weight: 800; line-height: 1; margin-bottom: 4px; }
+  .stat-desc { font-size: 12px; color: var(--muted); }
+
+  /* TABLE */
+  .table-container { border-radius: 16px; border: 1px solid var(--border2); overflow: hidden; margin-bottom: 24px; background: var(--surface); }
+  .table-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--surface2); }
+  .table-title { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .row-count { font-family: var(--font-mono); font-size: 12px; padding: 3px 10px; border-radius: 100px; transition: all 0.3s; }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { background: var(--surface2); border-bottom: 1px solid var(--border2); }
+  th { padding: 11px 16px; text-align: left; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; font-weight: 500; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:hover { background: rgba(255,255,255,0.02); }
+  tbody tr:last-child { border-bottom: none; }
+  td { padding: 10px 16px; color: var(--text); vertical-align: middle; }
+  .sku-cell { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+  .val-cell  { font-family: var(--font-mono); font-size: 13px; font-weight: 500; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 100px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .more-note { padding: 10px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); font-family: var(--font-mono); background: var(--surface2); }
+
+  /* DOWNLOAD */
+  .dl-btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 28px; border-radius: 12px; font-family: var(--font-head); font-size: 15px; font-weight: 700; cursor: pointer; border: none; transition: all 0.2s; letter-spacing: -0.3px; }
+  .dl-btn:hover  { transform: translateY(-2px); }
+  .dl-btn:active { transform: translateY(0); }
+  .dl-btn svg { width: 18px; height: 18px; }
+
+  /* LOADING OVERLAY */
+  .loading-overlay { display: none; position: fixed; inset: 0; z-index: 200; background: rgba(10,10,15,0.82); backdrop-filter: blur(6px); align-items: center; justify-content: center; flex-direction: column; gap: 20px; }
+  .loading-overlay.show { display: flex; }
+  .spinner-ring { width: 56px; height: 56px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.08); border-top-color: #c8f04a; animation: spin 0.75s linear infinite; }
+  .loading-text { font-family: var(--font-mono); font-size: 13px; color: var(--muted); text-align: center; line-height: 1.8; }
+  .loading-text strong { display: block; font-size: 15px; color: var(--text); margin-bottom: 4px; font-weight: 500; }
+  .loading-file-size { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  footer { position: relative; z-index: 1; text-align: center; padding: 28px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+
+  .hero-eyebrow { animation: fadeUp 0.4s ease both; }
+  .hero h1      { animation: fadeUp 0.4s 0.08s ease both; }
+  .hero .sub    { animation: fadeUp 0.4s 0.15s ease both; }
+  .legend       { animation: fadeUp 0.4s 0.22s ease both; }
+  .upload-zone  { animation: fadeUp 0.4s 0.30s ease both; }
+
+  @media (max-width: 640px) {
+    nav { padding: 0 16px; }
+    .hero { padding: 110px 16px 48px; }
+    .tool-section { padding: 0 16px 60px; }
+    .summary-grid.cols-3 { grid-template-columns: repeat(3,1fr); }
+    .summary-grid.cols-4 { grid-template-columns: repeat(2,1fr); }
+    .mode-btn { padding: 6px 12px; font-size: 11px; }
+    nav .nav-pill { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner-ring" id="spinnerRing"></div>
+  <div class="loading-text">
+    <strong id="loadingTitle">Reading your file…</strong>
+    <span id="loadingSubtext">Parsing rows — please wait</span>
+    <div class="loading-file-size" id="loadingFileMeta"></div>
+  </div>
+</div>
+
+<div class="orb" id="orb"></div>
+
+<nav>
+  <div class="nav-logo">Data<span class="accent" id="navAccent">Check</span></div>
+  <div class="mode-toggle-wrap">
+    <div class="mode-toggle">
+      <button class="mode-btn active-price" id="btnPrice">💲 Price</button>
+      <button class="mode-btn" id="btnQty">📦 Quantity</button>
+    </div>
+  </div>
+  <div class="nav-pill" id="navPill">Price Checker</div>
+</nav>
+
+<section class="hero">
+  <div class="hero-eyebrow" id="eyebrow">⚡ Instant Price Analysis</div>
+  <h1>Compare Prices,<br><em id="heroEm">Instantly.</em></h1>
+  <p class="sub" id="heroSub">Upload your Excel file with SKU, MP Price and DB Price columns. Get a clean, color-coded comparison with a downloadable result — in seconds.</p>
+  <div class="legend" id="legend"></div>
+</section>
+
+<section class="tool-section">
+  <div class="col-hint" id="colHint">
+    Expected columns: <span id="colList"></span>
+  </div>
+
+  <div class="upload-zone" id="dropzone">
+    <div class="upload-icon" id="uploadIcon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <h3>Drop your Excel file here</h3>
+    <p>or click to browse from your computer</p>
+    <div class="formats">
+      <span class="fmt-badge">.xlsx</span>
+      <span class="fmt-badge">.xls</span>
+      <span class="fmt-badge">.csv</span>
+    </div>
+    <div class="file-name-display" id="fileNameDisplay"></div>
+    <div class="progress-bar-wrap" id="progressWrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+  </div>
+  <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none">
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div id="resultsSection" style="display:none">
+    <div class="summary-grid cols-3" id="summaryGrid"></div>
+
+    <div class="table-container">
+      <div class="table-header">
+        <div class="table-title">Results Preview</div>
+        <div class="row-count" id="rowCountBadge">0 rows</div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr id="theadRow"></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="more-note" id="moreNote" style="display:none"></div>
+    </div>
+
+    <button class="dl-btn" id="dlBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      <span id="dlLabel">Download Result Excel</span>
+    </button>
+  </div>
+</section>
+
+<footer>DataCheck · Chrome Extension · Upload → Compare → Download · All processing is local — no data leaves your browser.</footer>
+
+<script src="xlsx.full.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "DataCheck — Price & Quantity Comparator",
+  "version": "1.0.0",
+  "description": "Compare MP vs DB Price and Quantity from Excel files. Supports up to 10 lakh rows with status tagging and Excel export.",
+  "action": {
+    "default_title": "DataCheck",
+    "default_icon": {
+      "16":  "icons/icon16.png",
+      "48":  "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16":  "icons/icon16.png",
+    "48":  "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["downloads"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["app.html", "app.js", "worker.js", "xlsx.full.min.js", "icons/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
